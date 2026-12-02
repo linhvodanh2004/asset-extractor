@@ -1,0 +1,70 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import "tailwindcss" source("./");
+
+@theme {
+  --font-sans: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --color-ink: #17151d;
+  --color-muted: #817b8b;
+  --color-subtle: #aaa4b3;
+  --color-line: #dedbe4;
+  --color-accent: #7056e8;
+  --color-soft: #f5f3f8;
+  --color-canvas: #fcfbfd;
+  --breakpoint-desktop: 50.0625rem;
+}
+
+@layer base {
+  body {
+    @apply min-w-[320px] font-sans text-ink antialiased;
+    line-height: normal;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  button:enabled {
+    @apply cursor-pointer;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply min-w-0 border border-line bg-white;
+  }
+
+  .eyebrow {
+    @apply font-mono text-[10px] tracking-[0.15em] text-accent;
+  }
+
+  .eyebrow span {
+    @apply mx-[7px] text-subtle;
+  }
+
+  .source-field {
+    @apply w-full border border-line bg-[#fdfcff] font-mono text-ink outline-none focus:border-accent;
+  }
+
+  .mode-tab {
+    @apply px-2 py-[7px] font-mono text-[10px] tracking-[0.08em] text-[#9993a3] aria-pressed:border-b-2 aria-pressed:border-accent aria-pressed:text-ink;
+  }
+
+  .capability {
+    @apply border-t border-[#e5e1ec] py-3.5 font-mono text-[10px] text-accent;
+  }
+
+  .capability span {
+    @apply mt-1.5 block font-sans text-xs text-ink;
+  }
+
+  .result-action {
+    @apply border border-[#e2dff0] px-2 py-[7px] font-mono text-[10px] tracking-[0.08em] text-accent hover:bg-soft;
+  }
+
+  .panel-heading {
+    @apply flex justify-between border-b border-line px-[15px] py-3 font-mono text-[9px] text-subtle uppercase;
+  }
+
+  .empty-state {
+    @apply grid min-h-[180px] place-items-center font-mono text-[11px] text-subtle;
+  }
+}
