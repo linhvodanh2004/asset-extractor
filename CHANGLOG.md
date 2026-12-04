@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0 — First Cloud Deployment
+
+Ngày nghiệm thu: 2026-12-05
+
+- Giao diện React và API trích xuất dùng cùng một hostname HTTPS. Frontend gọi `/api/` theo origin của trang; Vite và Nginx trong Compose chuyển tiếp request khi chạy local.
+- Có template CloudFormation cho S3 private, CloudFront OAC và HTTPS origin của API trên EC2. [Hướng dẫn triển khai](docs/milestone-2.md)
+- Trên CloudFront, hai chế độ nhập và bốn ca hồi quy đã đạt. Đã kiểm tra lọc, tìm kiếm, clipboard, nội dung JSON/CSV và preview ảnh, audio, video. Năm file frontend trên distribution khớp SHA-256 của bản build local. [Kết quả nghiệm thu và quy trình rollback](docs/v1.1-cloud.md#milestone-3--nghiệm-thu-rollback-và-dọn-lab)
+
 ## v1.0.0 — Local Baseline
 
 Ngày ghi nhận: 2026-12-02

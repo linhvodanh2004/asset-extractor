@@ -33,6 +33,8 @@ docker compose up --build
 
 Open `http://localhost:8080`.
 
+The frontend calls `/api/` on its own origin by default. Vite forwards those requests to the local API in development. In Compose, Nginx forwards them to the API container. Set `VITE_API_URL` at build time for a separate API origin. For the AWS milestones and EC2 lab checklist, see the [V1.1 deployment guide](docs/v1.1-cloud.md).
+
 ## API
 
 `GET /api/v1/health` returns service status.

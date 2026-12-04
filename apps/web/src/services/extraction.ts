@@ -1,6 +1,6 @@
 import type { ExtractionRequest, ExtractionResponse } from 'shared';
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 export async function requestExtraction(
   body: ExtractionRequest,
 ): Promise<ExtractionResponse> {
