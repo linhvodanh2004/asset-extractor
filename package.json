@@ -9,6 +9,8 @@
   "scripts": {
     "dev:web": "npm run dev -w apps/web",
     "dev:api": "npm run dev -w apps/api",
+    "build:lambda": "npm run build -w packages/shared && npm run build -w packages/extraction-core && npm run build -w apps/api && node apps/api/scripts/build-lambda.mjs",
+    "test:lambda": "npm run build:lambda && node --test apps/api/test/lambda-zip.test.mjs",
     "build": "npm run build -w packages/shared && npm run build -w packages/extraction-core && npm run build -w apps/api && npm run build -w apps/web",
     "test": "npm run test -w packages/shared && npm run test -w packages/extraction-core && npm run test -w apps/api",
     "lint": "npm run lint -w apps/web"

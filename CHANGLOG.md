@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.0.0 — Serverless Migration
+
+Ngày nghiệm thu AWS: 2026-12-10
+
+- API Express được đóng gói để chạy trên AWS Lambda sau API Gateway HTTP API tại Singapore; giữ hợp đồng `/api/v1/health` và `/api/v1/extract`.
+- CloudFront hỗ trợ chuyển dần API từ EC2 sang Lambda, dùng origin key riêng; đã nghiệm thu cutover và rollback về EC2 theo xác nhận của chủ lab.
+- CloudWatch ghi nhận bốn request thành công HTTP 200 và một request đầu vào không hợp lệ HTTP 400 trong đợt nghiệm thu. [Biên bản và request IDs](docs/v2-cutover.md#kết-quả-nghiệm-thu-aws) · [Hướng dẫn serverless](docs/v2-serverless.md)
+- SHA-256 ZIP Lambda đã triển khai: `3e0936f2bf266da203937759298454e0f97a5d15dca8526672a0cfdf3fec424d`.
+- Backend đang phục vụ sau nghiệm thu và rollback: EC2.
+
 ## v1.1.0 — First Cloud Deployment
 
 Ngày nghiệm thu: 2026-12-05

@@ -11,6 +11,7 @@ import { apiRouter } from './routes/api-routes.js';
 export function createApp(
   origins = process.env.CORS_ORIGIN ??
     'http://localhost:5173,http://localhost:8080',
+  { logHttpRequests = true } = {},
 ) {
   const app = express();
   app.use(
@@ -26,7 +27,7 @@ export function createApp(
         .filter(Boolean),
     }),
   );
-  app.use(pinoHttp({ logger }));
+  if (logHttpRequests) app.use(pinoHttp({ logger }));
   app.use(express.json({ limit: '5mb' }));
   app.get('/api/v1/openapi.json', (_req, res) => res.json(openApiDocument));
   app.use(

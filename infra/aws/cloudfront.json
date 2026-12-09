@@ -1,7 +1,26 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Asset Extractor lab: private S3 website assets and an optional HTTPS EC2 API origin.",
+  "Description": "Asset Extractor lab with private S3 assets and a staged EC2 to API Gateway migration.",
   "Parameters": {
+    "ApiBackend": {
+      "Type": "String",
+      "Default": "ec2",
+      "AllowedValues": ["ec2", "lambda-health", "lambda"],
+      "Description": "Route the API to EC2, only health to API Gateway, or all API traffic to API Gateway."
+    },
+    "GatewayDomain": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[a-z0-9]+\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com$",
+      "Description": "Hostname from the V2 stack ApiEndpoint, without scheme or path."
+    },
+    "GatewayOriginKey": {
+      "Type": "String",
+      "Default": "",
+      "NoEcho": true,
+      "AllowedPattern": "^$|^[A-Fa-f0-9]{64}$",
+      "Description": "CloudFront origin key configured on the V2 stack."
+    },
     "ApiDomain": {
       "Type": "String",
       "Default": "",
@@ -17,6 +36,20 @@
     }
   },
   "Rules": {
+    "GatewayCutoverInputs": {
+      "RuleCondition": { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiBackend" }, "ec2"] }] },
+      "Assertions": [
+        {
+          "Assert": { "Fn::And": [
+            { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiDomain" }, ""] }] },
+            { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "GatewayDomain" }, ""] }] },
+            { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "GatewayOriginKey" }, ""] }] },
+            { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "GatewayOriginKey" }, { "Ref": "OriginKey" }] }] }
+          ] },
+          "AssertDescription": "Keep the EC2 rollback origin and supply the API Gateway host and a separate origin key."
+        }
+      ]
+    },
     "ApiParametersTogether": {
       "Assertions": [
         {
@@ -78,6 +111,9 @@
     }
   },
   "Conditions": {
+    "UseGateway": { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiBackend" }, "ec2"] }] },
+    "HealthCanary": { "Fn::Equals": [{ "Ref": "ApiBackend" }, "lambda-health"] },
+    "FullCutover": { "Fn::Equals": [{ "Ref": "ApiBackend" }, "lambda"] },
     "ApiEnabled": {
       "Fn::Not": [
         {
@@ -157,6 +193,20 @@
           },
           "Origins": [
             {
+              "Fn::If": ["UseGateway", {
+                "Id": "gateway",
+                "DomainName": { "Ref": "GatewayDomain" },
+                "CustomOriginConfig": {
+                  "OriginProtocolPolicy": "https-only",
+                  "HTTPSPort": 443,
+                  "OriginSSLProtocols": ["TLSv1.2"]
+                },
+                "OriginCustomHeaders": [
+                  { "HeaderName": "X-Origin-Key", "HeaderValue": { "Ref": "GatewayOriginKey" } }
+                ]
+              }, { "Ref": "AWS::NoValue" }]
+            },
+            {
               "Id": "web",
               "DomainName": {
                 "Fn::GetAtt": [
@@ -216,8 +266,18 @@
               "ApiEnabled",
               [
                 {
+                  "Fn::If": ["HealthCanary", {
+                    "PathPattern": "/api/v1/health",
+                    "TargetOriginId": "gateway",
+                    "ViewerProtocolPolicy": "https-only",
+                    "AllowedMethods": ["GET", "HEAD"],
+                    "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+                    "OriginRequestPolicyId": { "Ref": "ApiRequestPolicy" }
+                  }, { "Ref": "AWS::NoValue" }]
+                },
+                {
                   "PathPattern": "/api/*",
-                  "TargetOriginId": "api",
+                  "TargetOriginId": { "Fn::If": ["FullCutover", "gateway", "api"] },
                   "ViewerProtocolPolicy": "https-only",
                   "AllowedMethods": [
                     "GET",

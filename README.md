@@ -55,6 +55,8 @@ Open [Swagger UI](http://localhost:3000/api/docs/) to try both request modes. Th
 
 ## Architecture
 
+The [V2.0 serverless lab](docs/v2-serverless.md) packages the existing API for Lambda and provides a separate IAM-protected API Gateway endpoint for migration testing.
+
 `packages/extraction-core` has no Express dependency and can be called by a future Lambda handler or worker. `apps/api` is an adapter around the engine: it validates input, safely fetches remote HTML, and maps the result into the public response contract. The frontend only talks to the API and owns search, filters, copy, export, and preview state.
 
 ## Scope

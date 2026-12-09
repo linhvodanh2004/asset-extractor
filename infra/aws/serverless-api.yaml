@@ -1,0 +1,147 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Standalone V2 lab for the Asset Extractor API
+Parameters:
+  ArtifactBucket:
+    Type: String
+    Description: Private artifact bucket in the stack region
+  ArtifactKey:
+    Type: String
+    Description: Immutable S3 key of the Lambda ZIP, including its SHA-256
+  GatewayOriginKey:
+    Type: String
+    Default: ''
+    NoEcho: true
+    AllowedPattern: '^$|^[A-Fa-f0-9]{64}$'
+    Description: Leave empty for SigV4 lab access. Set a separate 64-hex key for CloudFront.
+
+Conditions:
+  UseOriginKey: !Not [!Equals [!Ref GatewayOriginKey, '']]
+
+Resources:
+  FunctionLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}'
+      RetentionInDays: 7
+  GatewayLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/${AWS::StackName}'
+      RetentionInDays: 7
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: FunctionLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FunctionLog.Arn
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Handler: index.handler
+      MemorySize: 512
+      Timeout: 25
+      Role: !GetAtt ExecutionRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref FunctionLog
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+      Environment:
+        Variables: { NODE_ENV: production }
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      ProtocolType: HTTP
+  AuthorizerFunction:
+    Type: AWS::Lambda::Function
+    Condition: UseOriginKey
+    Properties:
+      Runtime: nodejs24.x
+      Handler: authorizer.handler
+      Role: !GetAtt ExecutionRole.Arn
+      Timeout: 5
+      LoggingConfig:
+        LogGroup: !Ref FunctionLog
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+      Environment:
+        Variables:
+          GATEWAY_ORIGIN_KEY: !Ref GatewayOriginKey
+  OriginAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Condition: UseOriginKey
+    Properties:
+      Name: CloudFrontOrigin
+      ApiId: !Ref HttpApi
+      AuthorizerType: REQUEST
+      AuthorizerPayloadFormatVersion: '2.0'
+      EnableSimpleResponses: true
+      AuthorizerResultTtlInSeconds: 0
+      IdentitySource: ['$request.header.X-Origin-Key']
+      AuthorizerUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthorizerFunction.Arn}/invocations'
+  AuthorizerPermission:
+    Type: AWS::Lambda::Permission
+    Condition: UseOriginKey
+    Properties:
+      FunctionName: !Ref AuthorizerFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/authorizers/${OriginAuthorizer}'
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 29000
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /api/{proxy+}'
+      AuthorizationType: !If [UseOriginKey, CUSTOM, AWS_IAM]
+      AuthorizerId: !If [UseOriginKey, !Ref OriginAuthorizer, !Ref 'AWS::NoValue']
+      Target: !Sub 'integrations/${Integration}'
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/$default/*/api/*'
+  DefaultStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [ApiRoute, InvokePermission]
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+      AccessLogSettings:
+        DestinationArn: !GetAtt GatewayLog.Arn
+        Format: '{"requestId":"$context.requestId","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency","integrationRequestId":"$context.integration.requestId"}'
+
+Outputs:
+  ApiEndpoint:
+    Value: !GetAtt HttpApi.ApiEndpoint
+  AccessLogGroup:
+    Value: !Ref GatewayLog
+  FunctionLogGroup:
+    Value: !Ref FunctionLog

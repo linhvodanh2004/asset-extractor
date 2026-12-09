@@ -11,6 +11,7 @@
     "test": "vitest run src"
   },
   "dependencies": {
+    "@codegenie/serverless-express": "^5.0.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "extraction-core": "file:../../packages/extraction-core",
@@ -27,11 +28,14 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.3",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
